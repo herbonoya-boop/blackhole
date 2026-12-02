@@ -59,7 +59,7 @@ erDiagram
 ## Supabase 설정
 
 1. 사용할 Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql` 전체를 실행합니다.
-2. `supabase/operations.sql`의 행사 시작·종료 시각을 실제 일정으로 바꾼 뒤 활성화 쿼리를 실행합니다. 예시 날짜는 실행되지 않는 주석입니다. 초기 상태는 `draft`입니다.
+2. 공식 오픈과 테스트 기록 정리는 `supabase/go-live.sql` 전체를 실행합니다. 2026년 12월 3일 06:30부터 12월 18일 23:59까지(한국시간)이며, 테스트와 분리된 공식 이벤트를 생성합니다.
 3. 실제 사번 명부가 있으면 `blackhole.employees`에 가져오고 `require_employee_roster`를 켭니다.
 4. Vercel 환경변수에 다음 값을 등록합니다.
 
@@ -67,7 +67,7 @@ erDiagram
 | --- | --- |
 | `SUPABASE_URL` | 사용할 Supabase 프로젝트 URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | 서버 전용 service_role 또는 Supabase secret key |
-| `EVENT_SLUG` | `mugung-mujin-2026` |
+| `EVENT_SLUG` | `mugung-mujin-2026-official` |
 | `RATE_LIMIT_SECRET` | 32자 이상의 무작위 비밀값 |
 
 비밀 키는 HTML, GitHub 파일, 채팅에 넣지 않습니다. `.env`와 `.vercel` 폴더는 Git에서 제외합니다.
@@ -127,3 +127,8 @@ Vercel에서 이 저장소를 가져오면 `vercel.json`이 다음 설정을 적
 ## TOP 100 그룹 키워드 닉네임
 
 기존 서버에는 `supabase/group-nicknames.sql` 전체를 SQL Editor에서 실행하세요. 점수 등록 후 TOP 100이면 축하 팝업에서 그룹 키워드 닉네임을 뽑고 확정할 수 있습니다. 확정한 이름은 재도전에도 유지됩니다. 상세 키워드 풀과 공식 출처는 `supabase/NICKNAMES.md`에 있습니다. 이 SQL에는 이전 최고기록 갱신 연출도 포함되어 있습니다. 기존 사번과 최고점은 유지됩니다.
+
+
+## 2026년 공식 오픈
+
+확정 일정은 **12월 3일 06:30 ~ 12월 18일 23:59 (한국시간)**입니다. `supabase/go-live.sql` 실행 후 Vercel Production의 EVENT_SLUG를 `mugung-mujin-2026-official`로 변경하고 재배포해야 합니다. 자세한 확인 절차는 `supabase/OFFICIAL-LAUNCH.md`, 시상 명단 조회는 `supabase/export-official-top100.sql`에 있습니다. 종료된 테스트 기록은 삭제하며, 공식 기록과 닉네임 단어 풀은 유지합니다.
