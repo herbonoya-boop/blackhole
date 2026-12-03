@@ -1827,7 +1827,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <p class="briefing-intro">성공의 열쇠를 가진 무진이를 2026년으로!<br><span class="briefing-keyline">두 캐릭터가 중앙에서 겹칠 때 포착하세요.</span></p>
 <ul><li><strong>1코인 = 8개 스테이지</strong><br><span class="rule-detail">뒤로 갈수록 빨라집니다.</span></li><li><strong>90% 이상이면 콤보 +1</strong><br><span class="rule-detail">밝은 핑크 안쪽 원 100% · 진한 핑크 바깥 원 90% 이상<br>두 캐릭터의 중심을 맞추세요.</span></li><li><strong>Space 또는 멈추기 버튼</strong>으로 포착합니다.</li></ul>
 <p class="hint">최종 점수 · 싱크로율 합계 × 10 + 최대 콤보 보너스 + 퍼펙트 보너스</p>
-<p class="preview-notice">지금은 연습 모드입니다. 자유롭게 플레이할 수 있으며, 기록은 이 기기에만 저장됩니다.</p><p class="prize-notice">마지막 결과에서 입력한 사번을 기준으로 최종 순위 TOP 100에 선정된 분께 선물을 드립니다.<br><strong>결과 화면에서 사번을 정확히 입력해 주세요.</strong></p><label class="practice-choice"><input id="practice-choice" type="checkbox"> 느린 연습 1회 먼저 하기 · 점수 미반영</label><form id="briefing-form">
+<p class="preview-notice">지금은 연습 모드입니다. 자유롭게 플레이할 수 있으며, 기록은 이 기기에만 저장됩니다.</p><p class="prize-notice">마지막 결과에서 입력한 사번을 기준으로 최종 순위 TOP 100에 선정된 분께 선물을 드립니다.<br><strong>결과 화면에서 사번을 정확히 입력해 주세요.</strong></p><p class="prize-notice" id="ai-review-notice" role="note" style="color:#ffc0dc">AI 조작 여부를 검수하고 있습니다!<br>적발될 시, 부끄러움이 뒤따를 수 있습니다. 주의해 주세요!</p><label class="practice-choice"><input id="practice-choice" type="checkbox"> 느린 연습 1회 먼저 하기 · 점수 미반영</label><form id="briefing-form">
 <div class="action"><button type="submit">준비 완료 · 출격!</button><button type="button" id="briefing-cancel" class="secondary">돌아가기</button></div></form>
 </dialog></main><div id="final-celebration" hidden aria-hidden="true"><canvas id="final-fireworks"></canvas><div class="finale-banner"><p>8단계 완료!</p><strong id="finale-points">0</strong><span>최종 스코어</span></div></div><script>
 const get = id => document.getElementById(id);
