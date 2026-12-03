@@ -1529,6 +1529,18 @@ body.mobile-rendering #leaderboard.scoreboard th{font-size:11px;padding:9px 4px}
 body.precision-play #ambient-stars i:nth-child(n+31),body.precision-play .meteor:nth-child(n+3){display:none}
 body.precision-play #stars,body.precision-play #stars *,body.precision-play #planets *{animation-play-state:paused!important}
 body.precision-play #ambient-stars i{box-shadow:none}
+
+#ai-review-dialog{width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 28px);box-sizing:border-box;padding:clamp(22px,4vw,44px);text-align:center;overflow:auto;border:2px solid #ff578d;border-radius:26px;background:linear-gradient(145deg,#241026f5,#0b0c1af5);box-shadow:0 0 70px #ff247944,inset 0 0 42px #ff308011;backdrop-filter:blur(22px)}
+#ai-review-dialog::backdrop{background:#03040bd9;backdrop-filter:blur(8px)}
+#ai-review-dialog .review-siren{font-size:clamp(54px,8vw,82px);line-height:1.15;margin-bottom:12px;filter:drop-shadow(0 0 16px #ff326b80);animation:review-beacon 2.2s ease-in-out infinite}
+#ai-review-dialog .review-eyebrow{color:#ff9ac4;font:14px/1.4 "NeoDunggeunmo",monospace;letter-spacing:.15em;margin:0 0 14px}
+#ai-review-dialog h2{font-family:"DNFBitBitv2",sans-serif;font-size:clamp(26px,4.8vw,43px);line-height:1.4;letter-spacing:0;color:#fff;margin:0 0 22px;text-shadow:0 3px 0 #8f2853}
+#ai-review-dialog .review-warning{font-family:"DNFBitBitv2",sans-serif;font-size:clamp(18px,2.8vw,26px);line-height:1.65;color:#ffd2e4;margin:0 0 18px}
+#ai-review-dialog .review-detail{font:14px/1.7 "NeoDunggeunmo",monospace;color:#bcb8cd;margin:0 0 26px}
+#ai-review-dialog button{display:block;width:min(100%,380px);min-height:54px;margin:0 auto;font-family:"DNFBitBitv2",sans-serif;font-size:19px;background:linear-gradient(135deg,#f33e83,#a92d72);color:#fff;border:1px solid #ffb5d1;border-radius:12px;cursor:pointer}
+@keyframes review-beacon{50%{filter:drop-shadow(0 0 28px #ff326baa);transform:scale(1.045)}}
+@media(prefers-reduced-motion:reduce){#ai-review-dialog .review-siren{animation:none}}
+@media(orientation:landscape) and (max-height:500px){#ai-review-dialog{padding:14px 24px}#ai-review-dialog .review-siren{font-size:38px;margin-bottom:4px}#ai-review-dialog .review-eyebrow{font-size:11px;margin-bottom:5px}#ai-review-dialog h2{font-size:25px;line-height:1.25;margin-bottom:9px}#ai-review-dialog .review-warning{font-size:17px;line-height:1.4;margin-bottom:8px}#ai-review-dialog .review-detail{font-size:11px;margin-bottom:12px}#ai-review-dialog button{min-height:44px;font-size:16px}}
 </style><!-- Embedded Do Hyeon font license
 Copyright 2018 The Do Hyeon Project Authors
 
@@ -1827,9 +1839,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <p class="briefing-intro">성공의 열쇠를 가진 무진이를 2026년으로!<br><span class="briefing-keyline">두 캐릭터가 중앙에서 겹칠 때 포착하세요.</span></p>
 <ul><li><strong>1코인 = 8개 스테이지</strong><br><span class="rule-detail">뒤로 갈수록 빨라집니다.</span></li><li><strong>90% 이상이면 콤보 +1</strong><br><span class="rule-detail">밝은 핑크 안쪽 원 100% · 진한 핑크 바깥 원 90% 이상<br>두 캐릭터의 중심을 맞추세요.</span></li><li><strong>Space 또는 멈추기 버튼</strong>으로 포착합니다.</li></ul>
 <p class="hint">최종 점수 · 싱크로율 합계 × 10 + 최대 콤보 보너스 + 퍼펙트 보너스</p>
-<p class="preview-notice">지금은 연습 모드입니다. 자유롭게 플레이할 수 있으며, 기록은 이 기기에만 저장됩니다.</p><p class="prize-notice">마지막 결과에서 입력한 사번을 기준으로 최종 순위 TOP 100에 선정된 분께 선물을 드립니다.<br><strong>결과 화면에서 사번을 정확히 입력해 주세요.</strong></p><p class="prize-notice" id="ai-review-notice" role="note" style="color:#ffc0dc">AI 조작 여부를 검수하고 있습니다!<br>적발될 시, 부끄러움이 뒤따를 수 있습니다. 주의해 주세요!</p><label class="practice-choice"><input id="practice-choice" type="checkbox"> 느린 연습 1회 먼저 하기 · 점수 미반영</label><form id="briefing-form">
+<p class="preview-notice">지금은 연습 모드입니다. 자유롭게 플레이할 수 있으며, 기록은 이 기기에만 저장됩니다.</p><p class="prize-notice">마지막 결과에서 입력한 사번을 기준으로 최종 순위 TOP 100에 선정된 분께 선물을 드립니다.<br><strong>결과 화면에서 사번을 정확히 입력해 주세요.</strong></p><label class="practice-choice"><input id="practice-choice" type="checkbox"> 느린 연습 1회 먼저 하기 · 점수 미반영</label><form id="briefing-form">
 <div class="action"><button type="submit">준비 완료 · 출격!</button><button type="button" id="briefing-cancel" class="secondary">돌아가기</button></div></form>
-</dialog></main><div id="final-celebration" hidden aria-hidden="true"><canvas id="final-fireworks"></canvas><div class="finale-banner"><p>8단계 완료!</p><strong id="finale-points">0</strong><span>최종 스코어</span></div></div><script>
+</dialog><dialog id="ai-review-dialog" aria-labelledby="ai-review-title" aria-describedby="ai-review-warning ai-review-detail"><div class="review-siren" aria-hidden="true">🚨</div><p class="review-eyebrow">FAIR PLAY · 공정한 플레이</p><h2 id="ai-review-title">AI 조작 여부를<br>검수하고 있습니다!</h2><p class="review-warning" id="ai-review-warning">적발될 시,<br>부끄러움이 뒤따를 수 있습니다.<br>주의해 주세요!</p><p class="review-detail" id="ai-review-detail">코드·전송값 변경 및 AI·매크로 자동 플레이는 허용되지 않습니다.</p><button id="ai-review-confirm" type="button">확인했습니다 · 직접 플레이할게요!</button></dialog></main><div id="final-celebration" hidden aria-hidden="true"><canvas id="final-fireworks"></canvas><div class="finale-banner"><p>8단계 완료!</p><strong id="finale-points">0</strong><span>최종 스코어</span></div></div><script>
 const get = id => document.getElementById(id);
 const hosted=location.protocol==='https:'||location.protocol==='http:';
 let strictJudgement=!hosted;
@@ -1896,6 +1908,16 @@ get('network-retry').addEventListener('click',()=>networkRetry?.());
 
 const titleScreen=get('title-screen'), exitScreen=get('exit-screen');
 function enterMission(){
+  if(get('ai-review-dialog').open)return;
+  get('ai-review-dialog').showModal();
+  get('ai-review-confirm').focus();
+}
+get('ai-review-confirm').addEventListener('click',()=>{
+  get('ai-review-dialog').close();
+  proceedToMission();
+});
+get('ai-review-dialog').addEventListener('close',()=>{if(document.body.classList.contains('menu-mode'))get('menu-start').focus();});
+function proceedToMission(){
   document.body.classList.remove('mission-space');
   document.body.classList.remove('menu-mode');
   titleScreen.hidden=true;
@@ -3243,7 +3265,7 @@ retry.addEventListener('click',()=>{ready();play.focus();});
 get('result-restart').addEventListener('click',()=>{ready();openBriefing();});
 get('result-board').addEventListener('click',()=>{renderRankings();board.showModal();});
 document.addEventListener('keydown',event=>{
-  if(event.isComposing||top100Dialog.open||get('practice-result').open||mobileQrDialog.open||board.open||help.open||briefing.open) return;
+  if(get('ai-review-dialog').open||event.isComposing||top100Dialog.open||get('practice-result').open||mobileQrDialog.open||board.open||help.open||briefing.open) return;
   if(document.body.classList.contains('menu-mode')){
     if(!titleScreen.hidden&&!event.target.closest('button')&&(event.code==='Space'||event.code==='Enter')){
       event.preventDefault();
