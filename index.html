@@ -1541,7 +1541,7 @@ body.precision-play #ambient-stars i{box-shadow:none}
 @keyframes review-beacon{50%{filter:drop-shadow(0 0 28px #ff326baa);transform:scale(1.045)}}
 @media(prefers-reduced-motion:reduce){#ai-review-dialog .review-siren{animation:none}}
 @media(orientation:landscape) and (max-height:500px){#ai-review-dialog{padding:14px 24px}#ai-review-dialog .review-siren{font-size:38px;margin-bottom:4px}#ai-review-dialog .review-eyebrow{font-size:11px;margin-bottom:5px}#ai-review-dialog h2{font-size:25px;line-height:1.25;margin-bottom:9px}#ai-review-dialog .review-warning{font-size:17px;line-height:1.4;margin-bottom:8px}#ai-review-dialog .review-detail{font-size:11px;margin-bottom:12px}#ai-review-dialog button{min-height:44px;font-size:16px}}
-</style><!-- Embedded Do Hyeon font license
+.leaderboard-ai-notice{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px auto 18px;padding:12px 16px;border:1px solid #ff6da37a;border-radius:12px;background:#ff327714;color:#ffd1e4;font:15px/1.65 "NeoDunggeunmo",monospace;text-align:center;max-width:850px}.leaderboard-ai-notice span:first-child{font-size:30px;flex-shrink:0}@media(max-width:600px){.leaderboard-ai-notice{font-size:12px;padding:10px;gap:7px}.leaderboard-ai-notice span:first-child{font-size:24px}}</style><!-- Embedded Do Hyeon font license
 Copyright 2018 The Do Hyeon Project Authors
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -1816,7 +1816,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <dialog class="result scoreboard" id="leaderboard" aria-labelledby="leaderboard-title">
 <p class="tag">HALL OF FAME</p><h2 id="leaderboard-title">무궁무진 스코어보드</h2>
 <p class="leaderboard-prize"><span>12월 18일까지 TOP 100에게는</span> <span><strong>3만원 상당의 선물 지급 예정!!</strong></span></p>
-<p class="hint">8개 스테이지 · 사번별 최고 스코어 · TOP 100</p>
+<p class="leaderboard-ai-notice" role="note"><span aria-hidden="true">🚨</span><span>AI 조작으로 밝혀질 경우,<br>정정당당 동아의 명예가 실추될 수 있습니다.</span></p><p class="hint">8개 스테이지 · 사번별 최고 스코어 · TOP 100</p>
 <table><thead><tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col">사번</th><th scope="col">스코어</th><th scope="col">평균 싱크로율</th><th scope="col">콤보</th></tr></thead><tbody id="rankings"></tbody></table>
 <p id="ranking-empty" class="hint">첫 기록의 주인공이 되어보세요!</p>
 <p id="ranking-status" class="hint" role="status"></p>
