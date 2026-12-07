@@ -16,6 +16,33 @@ const messages = {
 };
 let operator = null, records = [], snapshotRun = 0, detailRun = 0, selected = null, detail = null, history = [], noteSaving = false;
 const gradeEvidence = new Map();
+let sortState = { key: 'default', direction: 'asc' };
+function sortDirectionLabel(key, direction) {
+  const definition = BlackholeSort.definitions[key];
+  return definition?.[direction] || (direction === 'asc' ? '낮은순' : '높은순');
+}
+function setSort(key, toggle) {
+  const definition = BlackholeSort.definitions[key];
+  if (!definition) return;
+  sortState = { key, direction: toggle && sortState.key === key ? (sortState.direction === 'asc' ? 'desc' : 'asc') : definition.direction };
+  renderRows();
+}
+function updateSortControls() {
+  const definition = BlackholeSort.definitions[sortState.key];
+  $('sort-key').value = sortState.key;
+  $('sort-direction').disabled = sortState.key === 'default';
+  $('sort-direction').textContent = sortState.key === 'default' ? '기본순' : sortDirectionLabel(sortState.key, sortState.direction);
+  $('sort-direction').setAttribute('aria-label', sortState.key === 'default' ? '정렬 기준을 먼저 선택하세요.' : definition.label + ' 정렬 방향 전환');
+  $('sort-summary').textContent = (sortState.key === 'default' ? '조회 기본순' : definition.label + ' · ' + sortDirectionLabel(sortState.key, sortState.direction)) + ' · 현재 불러온 목록 내 정렬';
+  for (const header of document.querySelectorAll('th[data-sort-columns]')) {
+    const keys = header.dataset.sortColumns.split(' '), active = keys.includes(sortState.key), button = header.querySelector('.column-sort');
+    header.setAttribute('aria-sort', active ? (sortState.direction === 'asc' ? 'ascending' : 'descending') : 'none');
+    button.classList.toggle('is-sorted', active);
+    button.querySelector('.sort-indicator').textContent = active ? sortDirectionLabel(sortState.key, sortState.direction) : '정렬';
+    const key = button.dataset.sortKey, next = sortState.key === key ? (sortState.direction === 'asc' ? 'desc' : 'asc') : BlackholeSort.definitions[key].direction;
+    button.setAttribute('aria-label', BlackholeSort.definitions[key].label + ' 기준 ' + sortDirectionLabel(key, next) + ' 정렬');
+  }
+}
 function recordGrade(record) {
   const cached = gradeEvidence.get(record.employee);
   return BlackholeRisk.gradeRecord(record, cached && cached.coinId === record.coinId ? { ...cached, verifyGame: checkGame } : {});
@@ -35,6 +62,7 @@ function el(tag, text, className) { const node = document.createElement(tag); if
 function clearSensitive() {
   operator = null; records = []; selected = null; detail = null; history = []; snapshotRun++; detailRun++;
   gradeEvidence.clear(); $('detail-risk').replaceChildren();
+  sortState = { key: 'default', direction: 'asc' }; updateSortControls();
   $('records-body').replaceChildren(); $('game-history').replaceChildren(); $('note-history').replaceChildren(); $('detail-metrics').replaceChildren();
   $('accuracy-chart').replaceChildren(); $('score-chart').replaceChildren(); $('note-text').value = ''; $('note-message').textContent = '';
   $('detail-title').textContent = '참가자 상세'; $('detail-message').textContent = ''; $('detail-content').hidden = true;
@@ -95,10 +123,14 @@ $('filters').addEventListener('submit', event => { event.preventDefault(); loadS
 $('mode').addEventListener('change', loadSnapshot);
 $('status-filter').addEventListener('change', renderRows);
 $('hide-normal').addEventListener('change', renderRows);
+$('sort-key').addEventListener('change', () => setSort($('sort-key').value, false));
+$('sort-direction').addEventListener('click', () => { if (sortState.key !== 'default') setSort(sortState.key, true); });
+for (const button of document.querySelectorAll('.column-sort')) button.addEventListener('click', () => setSort(button.dataset.sortKey, true));
 function renderRows() {
   $('metric-signals').textContent = number(records.filter(r => r.precisionSignal && r.reviewStatus !== 'normal').length);
   const status = $('status-filter').value;
-  const rows = records.filter(r => (status === 'all' || r.reviewStatus === status) && (!$('hide-normal').checked || status === 'normal' || r.reviewStatus !== 'normal'));
+  const rows = BlackholeSort.sortRecords(records.filter(r => (status === 'all' || r.reviewStatus === status) && (!$('hide-normal').checked || status === 'normal' || r.reviewStatus !== 'normal')), sortState, recordGrade);
+  updateSortControls();
   $('records-body').replaceChildren(); $('row-count').textContent = rows.length + ' / ' + records.length + '명'; $('empty').hidden = rows.length > 0;
   for (const record of rows) {
     const row = el('tr');
