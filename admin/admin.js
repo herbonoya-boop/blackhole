@@ -15,6 +15,16 @@ const messages = {
   INVALID_REQUEST: '입력 내용을 확인해 주세요.', INVALID_EMPLOYEE: '등록 기록이 있는 정확한 사번을 선택해 주세요.'
 };
 let operator = null, records = [], snapshotRun = 0, detailRun = 0, selected = null, detail = null, history = [], noteSaving = false;
+const gradeEvidence = new Map();
+function recordGrade(record) {
+  const cached = gradeEvidence.get(record.employee);
+  return BlackholeRisk.gradeRecord(record, cached && cached.coinId === record.coinId ? { ...cached, verifyGame: checkGame } : {});
+}
+function gradeBadge(grade) {
+  const badge = el('span', grade.label, 'risk-badge risk-' + grade.className);
+  badge.title = grade.reason + ' · ' + grade.scope + ' · 검토 우선순위이며 확정 판정이 아닙니다.';
+  return badge;
+}
 const number = value => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('ko-KR');
 const decimal = (value, places = 2) => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toFixed(places);
 const kst = value => {
@@ -24,6 +34,7 @@ const kst = value => {
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function clearSensitive() {
   operator = null; records = []; selected = null; detail = null; history = []; snapshotRun++; detailRun++;
+  gradeEvidence.clear(); $('detail-risk').replaceChildren();
   $('records-body').replaceChildren(); $('game-history').replaceChildren(); $('note-history').replaceChildren(); $('detail-metrics').replaceChildren();
   $('accuracy-chart').replaceChildren(); $('score-chart').replaceChildren(); $('note-text').value = ''; $('note-message').textContent = '';
   $('detail-title').textContent = '참가자 상세'; $('detail-message').textContent = ''; $('detail-content').hidden = true;
@@ -65,6 +76,10 @@ async function loadSnapshot() {
     const data = await api('snapshot', undefined, { mode: $('mode').value, search: $('search').value.trim() });
     if (run !== snapshotRun || !operator) return;
     records = Array.isArray(data.records) ? data.records : [];
+    for (const record of records) {
+      const cached = gradeEvidence.get(record.employee);
+      if (cached && (cached.coinId !== record.coinId || Number(cached.total) !== Number(record.relatedStarts) || Number(cached.ownSubmissions) !== Number(record.ownSubmissions))) gradeEvidence.delete(record.employee);
+    }
     $('metric-people').textContent = number(data.participants);
     $('metric-games').textContent = number(data.startedGames) + ' / ' + number(data.completedGames);
     $('metric-submitted').textContent = number(data.submittedGames);
@@ -92,10 +107,12 @@ function renderRows() {
     const attempts = el('td'); attempts.append(el('strong', number(record.relatedStarts) + '회 시작 / ' + number(record.relatedCompleted) + '회 완료'), el('small', '브라우저 그룹 ' + record.deviceGroups + '개 · 본인 사번 제출 ' + record.ownSubmissions + '회' + (record.sharedBrowser ? ' · 공용 가능' : '')));
     const precision = el('td'); precision.append(el('strong', '평균 ' + decimal(record.meanErrorMs, 3) + 'ms'), el('small', '최대 ' + decimal(record.maxErrorMs, 3) + 'ms · 0.5ms 이내 ' + record.subHalfMsStages + '/' + record.measuredStages));
     if (record.precisionSignal) precision.append(el('span', '정밀 입력 검토 신호', 'signal'));
+    const grade = recordGrade(record), risk = el('td', undefined, 'risk-cell');
+    risk.append(gradeBadge(grade), el('small', grade.reason), el('small', grade.scope, 'risk-scope'));
     const review = el('td'); review.append(el('span', statusNames[record.reviewStatus] || '미검토', 'status-badge status-' + (statusNames[record.reviewStatus] ? record.reviewStatus : 'unreviewed')));
     if (record.noteAuthor) review.append(el('small', record.noteAuthor));
     const action = el('td'), button = el('button', '상세 검토', 'row-action'); button.type = 'button'; button.addEventListener('click', () => openDetail(record)); action.append(button);
-    row.append(who, score, attempts, precision, review, action); $('records-body').append(row);
+    row.append(who, score, attempts, precision, risk, review, action); $('records-body').append(row);
   }
 }
 async function openDetail(record) {
@@ -126,6 +143,11 @@ $('load-more').addEventListener('click', async () => {
   finally { $('load-more').disabled = false; }
 });
 function renderDetail() {
+  const current = records.find(r => r.employee === selected.employee && r.coinId === selected.coinId) || selected;
+  gradeEvidence.set(current.employee, { coinId: current.coinId, history: history.slice(), total: detail.relatedStarts, ownSubmissions: detail.ownSubmissions, complete: history.length >= detail.relatedStarts });
+  const grade = recordGrade(current);
+  $('detail-risk').replaceChildren(gradeBadge(grade), el('strong', grade.reason), el('small', grade.scope + ' · 검토 우선순위이며 조작 확정·확률이 아닙니다.'));
+  renderRows();
   $('detail-metrics').replaceChildren();
   for (const [label, value] of [['연결 브라우저 시작', detail.relatedStarts], ['연결 브라우저 완료', detail.relatedCompleted], ['해당 사번 제출', detail.ownSubmissions], ['브라우저 그룹', detail.browserGroups]]) {
     const card = el('article'); card.append(el('span', label), el('strong', number(value))); $('detail-metrics').append(card);
