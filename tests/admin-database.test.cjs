@@ -27,18 +27,20 @@ test('admin console restricts access, links practice across browsers and saves v
       return c;
     }
     const best = await seed('A123', 'a');
-    await seed('A123', 'b'); await seed(null, 'a'); await seed(null, 'b', false); await seed('OTHER', 'b');
+    await seed('A123', 'b'); await seed(null, 'a'); await seed(null, 'b', false); await seed('OTHER', 'b'); await seed('OTHER', 'a');
     await db.query(`insert into blackhole.best_scores(event_id,employee_id,coin_id,score,sum_accuracy,max_combo,perfect_count,achieved_at)
       values($1,'A123',$2,24800,800,8,8,clock_timestamp())`, [e, best]);
     const before = (await db.query('select to_jsonb(b) as data from blackhole.best_scores b')).rows;
     const snapshot = (await db.query('select public.bh_admin_snapshot($1,$2) data', [admin, 'mugung-mujin-2026'])).rows[0].data;
-    assert.equal(snapshot.startedGames, 5); assert.equal(snapshot.participants, 2);
+    assert.equal(snapshot.startedGames, 6); assert.equal(snapshot.participants, 2);
     assert.equal(snapshot.records[0].employee, 'A123'); assert.equal(snapshot.records[0].precisionSignal, true);
-    assert.equal(snapshot.records[0].relatedStarts, 5); assert.equal(snapshot.records[0].deviceGroups, 2);
+    assert.equal(snapshot.records[0].relatedStarts, 6); assert.equal(snapshot.records[0].deviceGroups, 2);
     assert.equal(snapshot.records[0].sharedBrowser, true);
+    assert.equal(snapshot.records[0].otherSubmissions, 2); assert.equal(snapshot.records[0].otherSubmittedIds, 1);
     const detail = (await db.query('select public.bh_admin_detail($1,$2,$3) data', [admin, 'mugung-mujin-2026', 'A123'])).rows[0].data;
-    assert.equal(detail.relatedStarts, 5); assert.equal(detail.ownSubmissions, 2); assert.equal(detail.otherSubmittedIds, 1);
-    assert.equal(detail.history.length, 5); assert.equal(detail.history[0].stages.length, 8);
+    assert.equal(detail.relatedStarts, 6); assert.equal(detail.ownSubmissions, 2); assert.equal(detail.otherSubmittedIds, 1);
+    assert.equal(detail.otherSubmissions, 2); assert.equal(detail.otherRegistrations.length, 1); assert.equal(detail.otherRegistrations[0].registrations, 2);
+    assert.equal(detail.history.length, 6); assert.equal(detail.history[0].stages.length, 8);
     assert.ok(!JSON.stringify(detail).includes('token_hash')); assert.ok(!JSON.stringify(detail).includes('a'.repeat(64)));
     await assert.rejects(db.query('select public.bh_admin_save_note($1,$2,$3,$4,$5,$6)', [admin, 'mugung-mujin-2026', 'A123', 'normal', '', 0]), /ADMIN_NOTE_REQUIRED/);
     const note = (await db.query('select public.bh_admin_save_note($1,$2,$3,$4,$5,$6) data', [admin, 'mugung-mujin-2026', 'A123', 'normal', '당사자 확인 및 연습 기록 검토 완료', 0])).rows[0].data;
@@ -51,6 +53,10 @@ test('admin console restricts access, links practice across browsers and saves v
     assert.equal((await db.query('select count(*)::int n from blackhole.admin_notes')).rows[0].n, 1);
     await db.query('update blackhole.admin_users set enabled=false where user_id=$1', [admin]);
     await assert.rejects(db.query('select public.bh_admin_identity($1)', [admin]), /ADMIN_FORBIDDEN/);
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/admin-other-registrations.sql'), 'utf8'));
+    await assert.rejects(db.query('select public.bh_admin_identity($1)', [admin]), /ADMIN_FORBIDDEN/);
+    assert.equal((await db.query('select count(*)::int n from blackhole.admin_notes')).rows[0].n, 1);
+    assert.deepEqual((await db.query('select to_jsonb(b) as data from blackhole.best_scores b')).rows, before);
     assert.equal((await db.query("select has_function_privilege('anon','public.bh_admin_snapshot(uuid,text,text,text)','execute') allowed")).rows[0].allowed, false);
     await db.exec('set role service_role;');
     await assert.rejects(db.query('select * from blackhole.admin_notes'), /permission denied/);

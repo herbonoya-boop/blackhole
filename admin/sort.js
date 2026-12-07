@@ -6,6 +6,7 @@
     rank: { label: '순위', direction: 'asc', asc: '1위부터', desc: '끝순위부터' },
     score: { label: '점수', direction: 'desc' }, accuracy: { label: '평균 싱크로율', direction: 'desc' },
     relatedStarts: { label: '관측 시작 횟수', direction: 'desc' }, relatedCompleted: { label: '관측 완료 횟수', direction: 'desc' },
+    otherSubmissions: { label: '다른 사번 등록 횟수', direction: 'desc' }, otherSubmittedIds: { label: '다른 사번 수', direction: 'desc' },
     meanErrorMs: { label: '평균 중앙 오차', direction: 'asc', asc: '작은순', desc: '큰순' },
     maxErrorMs: { label: '최대 중앙 오차', direction: 'asc', asc: '작은순', desc: '큰순' },
     employee: { label: '사번', direction: 'asc', asc: '가나다순', desc: '역순' },

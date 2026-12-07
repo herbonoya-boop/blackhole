@@ -77,12 +77,17 @@ begin
   select p.employee_id,sum(d.starts) as related_starts,sum(d.completed) as related_completed,
    count(*) as device_groups,bool_or(d.submitted_ids>1) as shared_browser
   from person_devices p join device_stats d on d.token_hash=p.token_hash group by p.employee_id
+ ), other_ids as (
+  select p.employee_id,count(distinct s.employee_id) filter(where s.employee_id<>p.employee_id) as other_ids,
+   count(*) filter(where s.employee_id<>p.employee_id) as other_submissions
+  from person_devices p join submitted s on s.token_hash=p.token_hash group by p.employee_id
  ), own as (select employee_id,count(*) as submissions from submitted group by employee_id),
  records as (
   select c.id as "coinId",c.employee_id as employee,c.score,round(c.sum_accuracy/8,2) as accuracy,
    c.max_combo as combo,c.perfect_count as perfects,r.rank,c.submitted_at as "submittedAt",
    co.related_starts as "relatedStarts",co.related_completed as "relatedCompleted",
    co.device_groups as "deviceGroups",co.shared_browser as "sharedBrowser",o.submissions as "ownSubmissions",
+   oi.other_ids as "otherSubmittedIds",oi.other_submissions as "otherSubmissions",
    coalesce(n.status,'unreviewed') as "reviewStatus",coalesce(n.note,'') as note,coalesce(n.version,0) as "noteVersion",
    n.updated_at as "noteUpdatedAt",a.display_name as "noteAuthor",
    st.finished as "measuredStages",st.precise as "subHalfMsStages",st.exact as "sub011MsStages",
@@ -90,6 +95,7 @@ begin
    (st.finished=8 and (st.exact=8 or st.precise>=6)) as "precisionSignal"
   from chosen c left join ranked r on r.coin_id=c.id
   join context co on co.employee_id=c.employee_id join own o on o.employee_id=c.employee_id
+  join other_ids oi on oi.employee_id=c.employee_id
   left join blackhole.admin_notes n on n.event_id=c.event_id and n.employee_id=c.employee_id
   left join blackhole.admin_users a on a.user_id=n.actor_id
   cross join lateral (
@@ -141,6 +147,11 @@ begin
   'ownSubmissions',(select count(*) from related where employee_id=p_employee and submitted_at is not null),
   'browserGroups',(select count(distinct token_hash) from related),
   'otherSubmittedIds',(select count(distinct employee_id) from related where employee_id<>p_employee and submitted_at is not null),
+  'otherSubmissions',(select count(*) from related where employee_id<>p_employee and submitted_at is not null),
+  'otherRegistrations',coalesce((select jsonb_agg(to_jsonb(others) order by others.registrations desc,others.employee) from (
+   select employee_id as employee,count(*) as registrations,max(score) as "bestSubmittedScore",max(submitted_at) as "lastSubmittedAt"
+   from related where employee_id<>p_employee and submitted_at is not null group by employee_id
+  ) others),'[]'::jsonb),
   'history',coalesce((select jsonb_agg(to_jsonb(history) order by "createdAt","coinId") from history),'[]'::jsonb),
   'review',coalesce((select jsonb_build_object('status',n.status,'note',n.note,'version',n.version,'updatedAt',n.updated_at,'author',a.display_name)
    from blackhole.admin_notes n join blackhole.admin_users a on a.user_id=n.actor_id where n.event_id=v_event_id and n.employee_id=p_employee),

@@ -137,6 +137,7 @@ function renderRows() {
     const who = el('td'); who.append(el('span', record.rank ? record.rank + '위' : '순위 없음', 'rank-label'), el('strong', record.employee), el('small', kst(record.submittedAt)));
     const score = el('td'); score.append(el('strong', number(record.score) + '점'), el('small', decimal(record.accuracy) + '% · ' + record.combo + '콤보 · 퍼펙트 ' + record.perfects));
     const attempts = el('td'); attempts.append(el('strong', number(record.relatedStarts) + '회 시작 / ' + number(record.relatedCompleted) + '회 완료'), el('small', '브라우저 그룹 ' + record.deviceGroups + '개 · 본인 사번 제출 ' + record.ownSubmissions + '회' + (record.sharedBrowser ? ' · 공용 가능' : '')));
+    attempts.append(el('small', record.otherSubmissions == null ? '다른 사번 등록: 상세 조회로 확인' : '다른 사번 등록 ' + number(record.otherSubmissions) + '회 · ' + number(record.otherSubmittedIds) + '개 사번', record.otherSubmissions > 0 ? 'other-registration-count' : ''));
     const precision = el('td'); precision.append(el('strong', '평균 ' + decimal(record.meanErrorMs, 3) + 'ms'), el('small', '최대 ' + decimal(record.maxErrorMs, 3) + 'ms · 0.5ms 이내 ' + record.subHalfMsStages + '/' + record.measuredStages));
     if (record.precisionSignal) precision.append(el('span', '정밀 입력 검토 신호', 'signal'));
     const grade = recordGrade(record), risk = el('td', undefined, 'risk-cell');
@@ -175,14 +176,24 @@ $('load-more').addEventListener('click', async () => {
   finally { $('load-more').disabled = false; }
 });
 function renderDetail() {
+  const others = otherRegistrationSummary();
+  if (others.complete) for (const row of records) if (row.employee === selected.employee) { row.otherSubmissions = others.count; row.otherSubmittedIds = others.ids; }
   const current = records.find(r => r.employee === selected.employee && r.coinId === selected.coinId) || selected;
   gradeEvidence.set(current.employee, { coinId: current.coinId, history: history.slice(), total: detail.relatedStarts, ownSubmissions: detail.ownSubmissions, complete: history.length >= detail.relatedStarts });
   const grade = recordGrade(current);
   $('detail-risk').replaceChildren(gradeBadge(grade), el('strong', grade.reason), el('small', grade.scope + ' · 검토 우선순위이며 조작 확정·확률이 아닙니다.'));
   renderRows();
   $('detail-metrics').replaceChildren();
-  for (const [label, value] of [['연결 브라우저 시작', detail.relatedStarts], ['연결 브라우저 완료', detail.relatedCompleted], ['해당 사번 제출', detail.ownSubmissions], ['브라우저 그룹', detail.browserGroups]]) {
+  for (const [label, value] of [['연결 브라우저 시작', detail.relatedStarts], ['연결 브라우저 완료', detail.relatedCompleted], ['해당 사번 제출', detail.ownSubmissions], ['브라우저 그룹', detail.browserGroups], ['다른 사번 등록 횟수', others.complete ? others.count : String(others.count) + '+'], ['서로 다른 등록 사번 수', detail.otherSubmittedIds ?? others.ids]]) {
     const card = el('article'); card.append(el('span', label), el('strong', number(value))); $('detail-metrics').append(card);
+  }
+  $('other-registrations-summary').textContent = (others.complete ? '전체 연결 기록 기준 ' : '현재 불러온 기록 기준 최소 ') + number(others.count) + '회 · 서로 다른 ' + number(detail.otherSubmittedIds ?? others.ids) + '개 사번. 공용 브라우저일 수 있어 같은 사람이 등록했다고 단정할 수 없습니다. 입력만 하고 제출하지 않은 횟수는 수집되지 않았습니다.' + (others.complete ? '' : ' 전체 집계는 SQL 업데이트 또는 나머지 기록 조회가 필요합니다.');
+  $('other-registrations-body').replaceChildren();
+  $('other-registrations-panel').querySelector('.table-wrap').hidden = !others.rows.length;
+  for (const other of others.rows) {
+    const line = el('tr');
+    for (const text of [other.employee, number(other.registrations) + '회', number(other.bestSubmittedScore) + '점', kst(other.lastSubmittedAt) + ' KST']) line.append(el('td', text));
+    $('other-registrations-body').append(line);
   }
   $('history-count').textContent = history.length + ' / ' + detail.relatedStarts + '판 조회';
   $('load-more').hidden = history.length >= detail.relatedStarts;
@@ -216,6 +227,19 @@ function renderDetail() {
   $('note-history').replaceChildren();
   if (!(detail.noteHistory || []).length) $('note-history').append(el('p', '저장된 검토 이력이 없습니다.', 'muted'));
   for (const item of detail.noteHistory || []) { const entry = el('div', undefined, 'note-entry'); entry.append(el('strong', statusNames[item.status] || item.status), el('small', kst(item.createdAt) + ' KST · ' + item.author + ' · 버전 ' + item.version), el('div', item.note)); $('note-history').append(entry); }
+}
+function otherRegistrationSummary() {
+  if (detail.otherSubmissions != null && Array.isArray(detail.otherRegistrations)) return { count: detail.otherSubmissions, ids: detail.otherSubmittedIds, rows: detail.otherRegistrations, complete: true };
+  const grouped = new Map();
+  for (const game of history) {
+    if (!game.submittedAt || !game.employee || game.employee === selected.employee) continue;
+    const row = grouped.get(game.employee) || { employee: game.employee, registrations: 0, bestSubmittedScore: null, lastSubmittedAt: null };
+    row.registrations++; if (game.score != null && (row.bestSubmittedScore == null || game.score > row.bestSubmittedScore)) row.bestSubmittedScore = game.score;
+    if (!row.lastSubmittedAt || Date.parse(game.submittedAt) > Date.parse(row.lastSubmittedAt)) row.lastSubmittedAt = game.submittedAt;
+    grouped.set(game.employee, row);
+  }
+  const rows = Array.from(grouped.values()).sort((a, b) => b.registrations - a.registrations || a.employee.localeCompare(b.employee));
+  return { count: rows.reduce((sum, row) => sum + row.registrations, 0), ids: rows.length, rows, complete: history.length >= detail.relatedStarts };
 }
 function drawChart(id, rows, field, title, maximum) {
   const container = $(id); container.replaceChildren();
