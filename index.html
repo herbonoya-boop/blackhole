@@ -2654,8 +2654,10 @@ function clearStamp(){
   capture.disabled=true;
   get('notice').textContent=defaultNotice;
 }
+let launchImagesWarmed=false;
 function warmLaunchImages(){
-  if(typeof Image==='undefined')return;
+  if(launchImagesWarmed||typeof Image==='undefined')return;
+  launchImagesWarmed=true;
   const sources=characterNodes.map(character=>get('cached-art-'+character.id).querySelector('.mobile-happy'));
   sources.push(get('stage-nebula-image'));
   for(const source of sources){
