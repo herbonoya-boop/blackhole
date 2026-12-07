@@ -18,4 +18,7 @@ html = html.replace(/data:(image\/(?:jpeg|png|webp)|font\/(?:otf|ttf));base64,([
   return `/assets/${name}`;
 });
 fs.writeFileSync(path.join(output, 'index.html'), html);
+if (fs.existsSync(path.join(root, 'admin'))) {
+  fs.cpSync(path.join(root, 'admin'), path.join(output, 'admin'), { recursive: true });
+}
 console.log(`Built public/index.html and ${exported.size} deduplicated assets.`);
