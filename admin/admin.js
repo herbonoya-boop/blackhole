@@ -62,6 +62,7 @@ function el(tag, text, className) { const node = document.createElement(tag); if
 function clearSensitive() {
   operator = null; records = []; selected = null; detail = null; history = []; snapshotRun++; detailRun++;
   gradeEvidence.clear(); $('detail-risk').replaceChildren();
+  for (const id of ['quantitative-scope', 'quantitative-metrics', 'quantitative-context', 'quantitative-stages']) $(id).replaceChildren();
   sortState = { key: 'default', direction: 'asc' }; updateSortControls();
   $('records-body').replaceChildren(); $('game-history').replaceChildren(); $('note-history').replaceChildren(); $('detail-metrics').replaceChildren();
   $('accuracy-chart').replaceChildren(); $('score-chart').replaceChildren(); $('note-text').value = ''; $('note-message').textContent = '';
@@ -140,6 +141,8 @@ function renderRows() {
     attempts.append(el('small', record.otherSubmissions == null ? '다른 사번 등록: 상세 조회로 확인' : '다른 사번 등록 ' + number(record.otherSubmissions) + '회 · ' + number(record.otherSubmittedIds) + '개 사번', record.otherSubmissions > 0 ? 'other-registration-count' : ''));
     const precision = el('td'); precision.append(el('strong', '평균 ' + decimal(record.meanErrorMs, 3) + 'ms'), el('small', '최대 ' + decimal(record.maxErrorMs, 3) + 'ms · 0.5ms 이내 ' + record.subHalfMsStages + '/' + record.measuredStages));
     if (record.precisionSignal) precision.append(el('span', '정밀 입력 검토 신호', 'signal'));
+    const representative = gradeEvidence.get(record.employee)?.quantitative?.perGame.find(g => g.coinId === record.coinId);
+    precision.append(el('small', representative ? '중앙값 ' + decimal(representative.absolute.median, 3) + 'ms · 편차 ' + decimal(representative.signed.std, 3) + 'ms' : '상세 조회 후 중앙값·편차 표시'));
     const grade = recordGrade(record), risk = el('td', undefined, 'risk-cell');
     risk.append(gradeBadge(grade), el('small', grade.reason), el('small', grade.scope, 'risk-scope'));
     const review = el('td'); review.append(el('span', statusNames[record.reviewStatus] || '미검토', 'status-badge status-' + (statusNames[record.reviewStatus] ? record.reviewStatus : 'unreviewed')));
@@ -179,9 +182,11 @@ function renderDetail() {
   const others = otherRegistrationSummary();
   if (others.complete) for (const row of records) if (row.employee === selected.employee) { row.otherSubmissions = others.count; row.otherSubmittedIds = others.ids; }
   const current = records.find(r => r.employee === selected.employee && r.coinId === selected.coinId) || selected;
-  gradeEvidence.set(current.employee, { coinId: current.coinId, history: history.slice(), total: detail.relatedStarts, ownSubmissions: detail.ownSubmissions, complete: history.length >= detail.relatedStarts });
+  const quantitative = BlackholeRisk.summarizeHistory(current, history);
+  gradeEvidence.set(current.employee, { coinId: current.coinId, history: history.slice(), quantitative, total: detail.relatedStarts, ownSubmissions: detail.ownSubmissions, complete: history.length >= detail.relatedStarts });
   const grade = recordGrade(current);
   $('detail-risk').replaceChildren(gradeBadge(grade), el('strong', grade.reason), el('small', grade.scope + ' · 검토 우선순위이며 조작 확정·확률이 아닙니다.'));
+  renderQuantitative(quantitative, others);
   renderRows();
   $('detail-metrics').replaceChildren();
   for (const [label, value] of [['연결 브라우저 시작', detail.relatedStarts], ['연결 브라우저 완료', detail.relatedCompleted], ['해당 사번 제출', detail.ownSubmissions], ['브라우저 그룹', detail.browserGroups], ['다른 사번 등록 횟수', others.complete ? others.count : String(others.count) + '+'], ['서로 다른 등록 사번 수', detail.otherSubmittedIds ?? others.ids]]) {
@@ -227,6 +232,29 @@ function renderDetail() {
   $('note-history').replaceChildren();
   if (!(detail.noteHistory || []).length) $('note-history').append(el('p', '저장된 검토 이력이 없습니다.', 'muted'));
   for (const item of detail.noteHistory || []) { const entry = el('div', undefined, 'note-entry'); entry.append(el('strong', statusNames[item.status] || item.status), el('small', kst(item.createdAt) + ' KST · ' + item.author + ' · 버전 ' + item.version), el('div', item.note)); $('note-history').append(entry); }
+}
+function renderQuantitative(summary, others) {
+  $('quantitative-scope').textContent = '현재 불러온 기록 중 해당 사번으로 제출한 8단계 완료 ' + summary.games + '판 · ' + summary.absolute.count + '개 단계 기준' + (history.length < detail.relatedStarts ? ' · 일부 기록 조회 중' : '');
+  $('quantitative-metrics').replaceChildren();
+  const range = (low, high, unit) => low == null || high == null ? '—' : decimal(low, 3) + '~' + decimal(high, 3) + unit;
+  for (const [label, value] of [
+    ['평균 싱크로율', decimal(summary.accuracy.mean) + (summary.accuracy.mean == null ? '' : '%')],
+    ['싱크로율 표준편차', decimal(summary.accuracy.std) + (summary.accuracy.std == null ? '' : '%p')],
+    ['평균 시간 오차', decimal(summary.absolute.mean, 3) + (summary.absolute.mean == null ? '' : 'ms')],
+    ['중앙값 시간 오차', decimal(summary.absolute.median, 3) + (summary.absolute.median == null ? '' : 'ms')],
+    ['전후 오차 표준편차', decimal(summary.signed.std, 3) + (summary.signed.std == null ? '' : 'ms')],
+    ['오차 중앙 80% 범위', range(summary.absolute.p10, summary.absolute.p90, 'ms')],
+    ['작은 중앙값 반복', number(summary.medianPatternGames) + '판'],
+    ['낮은 편차 반복', number(summary.uniformPatternGames) + '판']
+  ]) { const box = el('article'); box.append(el('span', label), el('strong', value)); $('quantitative-metrics').append(box); }
+  const targetIndex = history.findIndex(g => g.coinId === selected.coinId);
+  $('quantitative-context').textContent = '대표 기록 ' + number(selected.score) + '점 · 평균 ' + decimal(selected.accuracy) + '%. ' + (targetIndex < 0 ? '해당 판은 아직 조회되지 않아 달성 시도 순번을 계산하지 않았습니다.' : '조회된 연결 브라우저 기록의 ' + (targetIndex + 1) + '번째 시작입니다. 본인만의 실제 도전 횟수와 다를 수 있습니다.') + ' 다른 사번 등록 ' + (others.complete ? '' : '최소 ') + number(others.count) + '회 · ' + number(detail.otherSubmittedIds ?? others.ids) + '개 사번은 참고용입니다.';
+  $('quantitative-stages').replaceChildren();
+  for (const row of summary.byStage) {
+    const line = el('tr');
+    for (const value of [row.stage + '단계 / ' + row.absolute.count + '개', decimal(row.accuracy.mean) + (row.accuracy.mean == null ? '' : '%'), decimal(row.accuracy.std) + (row.accuracy.std == null ? '' : '%p'), decimal(row.absolute.mean, 3), decimal(row.absolute.median, 3), decimal(row.signed.std, 3), range(row.absolute.min, row.absolute.max, 'ms'), range(row.periods.min, row.periods.max, 'ms')]) line.append(el('td', value));
+    $('quantitative-stages').append(line);
+  }
 }
 function otherRegistrationSummary() {
   if (detail.otherSubmissions != null && Array.isArray(detail.otherRegistrations)) return { count: detail.otherSubmissions, ids: detail.otherSubmittedIds, rows: detail.otherRegistrations, complete: true };
