@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
     const slug = process.env.EVENT_SLUG || 'mugung-mujin-2026-official';
     const post = req.method === 'POST';
     if (!['GET', 'POST'].includes(req.method)) throw new AdminError('METHOD_NOT_ALLOWED', 405);
-    if ((post && !['login', 'logout', 'note'].includes(action)) || (!post && !['session', 'snapshot', 'detail'].includes(action))) throw new AdminError('INVALID_REQUEST', 400);
+    if ((post && !['login', 'logout', 'note'].includes(action)) || (!post && !['session', 'snapshot', 'detail', 'export'].includes(action))) throw new AdminError('INVALID_REQUEST', 400);
     if (req.headers['sec-fetch-site'] === 'cross-site') throw new AdminError('ADMIN_INVALID_ORIGIN', 403);
     if (post) checkOrigin(req);
     const body = post ? await readBody(req) : {};
@@ -58,6 +58,12 @@ module.exports = async function handler(req, res) {
     const identity = await adminRpc('bh_admin_identity', { p_admin_id: user.id });
     const params = { p_admin_id: user.id, p_slug: slug };
     if (action === 'session') return res.status(200).json({ operator: identity.name });
+    if (action === 'export') {
+      const kind = req.query.kind || 'meta', after = req.query.after ?? null, asOf = req.query.asOf ?? null;
+      if (!['meta', 'people', 'games'].includes(kind) || (after !== null && (typeof after !== 'string' || after.length > 40 || !asOf)) || (asOf !== null && (typeof asOf !== 'string' || asOf.length > 40 || !Number.isFinite(Date.parse(asOf))))) throw new AdminError('INVALID_REQUEST', 400);
+      try { return res.status(200).json(await adminRpc('bh_admin_export', { ...params, p_kind: kind, p_after: after, p_as_of: asOf })); }
+      catch (error) { if (error.code === 'ADMIN_SETUP_REQUIRED') throw new AdminError('ADMIN_EXPORT_SETUP_REQUIRED', 503); throw error; }
+    }
     if (action === 'snapshot') {
       const mode = req.query.mode || 'top', search = req.query.search || '';
       if (!['top', 'recent', 'notes'].includes(mode) || typeof search !== 'string' || search.length > 40) throw new AdminError('INVALID_REQUEST', 400);

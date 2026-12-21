@@ -17,6 +17,7 @@ const messages = {
 let operator = null, records = [], snapshotRun = 0, detailRun = 0, selected = null, detail = null, history = [], noteSaving = false;
 const gradeEvidence = new Map();
 let sortState = { key: 'default', direction: 'asc' };
+let exportController = null;
 function sortDirectionLabel(key, direction) {
   const definition = BlackholeSort.definitions[key];
   return definition?.[direction] || (direction === 'asc' ? '낮은순' : '높은순');
@@ -60,6 +61,7 @@ const kst = value => {
 };
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function clearSensitive() {
+  exportController?.abort(); $('export-status').textContent = ''; $('export-setup').hidden = true;
   operator = null; records = []; selected = null; detail = null; history = []; snapshotRun++; detailRun++;
   gradeEvidence.clear(); $('detail-risk').replaceChildren();
   for (const id of ['quantitative-scope', 'quantitative-metrics', 'quantitative-context', 'quantitative-stages']) $(id).replaceChildren();
@@ -70,11 +72,11 @@ function clearSensitive() {
   if ($('detail-dialog').open) $('detail-dialog').close();
   $('app-view').hidden = true; $('login-view').hidden = false; $('login-password').value = '';
 }
-async function api(action, body, params = {}) {
+async function api(action, body, params = {}, signal) {
   const url = '/api/admin?' + new URLSearchParams({ action, ...params });
   let response;
-  try { response = await fetch(url, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) }); }
-  catch { throw new Error('서버 연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.'); }
+  try { response = await fetch(url, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) }); }
+  catch { throw new Error(signal?.aborted ? '다운로드를 취소했습니다.' : '서버 연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.'); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(messages[data.error] || '요청을 처리하지 못했습니다.'); error.code = data.error;
@@ -85,7 +87,7 @@ async function api(action, body, params = {}) {
 }
 function showApp(name) {
   operator = name; $('login-view').hidden = true; $('app-view').hidden = false;
-  $('operator-line').textContent = name + ' · 운영자 전용 · 조회와 메모만 제공'; $('login-message').textContent = '';
+  $('operator-line').textContent = name + ' · 운영자 전용 · 기록 조회·검수·엑셀 다운로드'; $('login-message').textContent = '';
 }
 $('login-form').addEventListener('submit', async event => {
   event.preventDefault(); $('login-button').disabled = true; $('login-message').textContent = '운영자 권한을 확인하고 있습니다…';
@@ -312,3 +314,54 @@ $('note-form').addEventListener('submit', async event => {
   finally { noteSaving = false; $('save-note').disabled = false; }
 });
 (async () => { try { const data = await api('session'); showApp(data.operator); await loadSnapshot(); } catch (error) { if (error.code !== 'ADMIN_LOGIN_REQUIRED') $('login-message').textContent = error.message; } })();
+$('export-cancel').addEventListener('click', () => exportController?.abort());
+$('export-xlsx').addEventListener('click', async () => {
+  if (exportController || !operator) return;
+  const controller = new AbortController(); exportController = controller;
+  const active = () => !controller.signal.aborted && !!operator;
+  const status = text => { if (active()) $('export-status').textContent = text; };
+  $('export-xlsx').disabled = true; $('export-cancel').hidden = false; $('export-setup').hidden = true;
+  let games = [], people = [];
+  try {
+    status('전체 기록 집계를 확인하고 있습니다…');
+    const meta = await api('export', undefined, { kind: 'meta' }, controller.signal);
+    if (!active()) return;
+    if (!meta.asOf || !meta.event?.slug || !Number.isInteger(Number(meta.startedGames))) throw Error('전체 집계 응답을 확인하지 못했습니다.');
+    async function load(kind, target, total) {
+      let after = null; const seen = new Set();
+      do {
+        if (!active()) throw Error('다운로드를 취소했습니다.');
+        const params = { kind, asOf: meta.asOf }; if (after !== null) params.after = after;
+        const page = await api('export', undefined, params, controller.signal);
+        if (Date.parse(page.asOf) !== Date.parse(meta.asOf) || !Array.isArray(page.rows)) throw Error('추출 기준시각 또는 페이지 응답이 다릅니다. 다시 내려받아 주세요.');
+        target.push(...page.rows);
+        if (target.length > Number(total)) throw Error('전체 집계와 기록 수가 다릅니다. 다시 내려받아 주세요.');
+        status((kind === 'people' ? '참가자' : '게임·단계') + ' 기록 조회 중 · ' + number(target.length) + ' / ' + number(total));
+        if (!page.hasMore) break;
+        if (!page.rows.length || !page.cursor || seen.has(page.cursor)) throw Error('페이지 조회가 중복되었습니다. 다시 내려받아 주세요.');
+        seen.add(page.cursor); after = page.cursor;
+      } while (true);
+    }
+    await load('people', people, meta.participants);
+    await load('games', games, meta.startedGames);
+    if (!active()) return;
+    status('전체 이력으로 검수 등급을 계산하고 엑셀을 만들고 있습니다…');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const sheets = BlackholeExport.build(meta, people, games, checkGame);
+    const file = await BlackholeXlsx.create(sheets, (name, rows) => status(name + ' 시트 작성 중 · ' + number(rows) + '행'), () => !active());
+    if (!active()) return;
+    const link = document.createElement('a'), url = URL.createObjectURL(file);
+    link.href = url; link.download = '무궁무진_전체기록_' + meta.event.slug + '_' + new Date(meta.asOf).toISOString().replace(/[:.]/g, '-') + '.xlsx';
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status('엑셀 다운로드를 시작했습니다. 참가자 ' + number(people.length) + '명 · 게임 ' + number(games.length) + '판 · 단계 ' + number(meta.stages) + '개 · 6개 시트');
+  } catch (error) {
+    if (operator) {
+      $('export-status').textContent = controller.signal.aborted ? '다운로드를 취소했습니다. 파일은 생성하지 않았습니다.' : error.code === 'ADMIN_EXPORT_SETUP_REQUIRED' ? '엑셀 내보내기 SQL 설치가 필요합니다. 아래 안내대로 한 번만 실행해 주세요.' : error.message;
+      $('export-setup').hidden = error.code !== 'ADMIN_EXPORT_SETUP_REQUIRED';
+    }
+  } finally {
+    games = []; people = []; if (exportController === controller) exportController = null;
+    $('export-xlsx').disabled = false; $('export-cancel').hidden = true;
+  }
+});
+

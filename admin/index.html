@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/admin/admin.css">
   <script src="/admin/risk.js" defer></script>
   <script src="/admin/sort.js" defer></script>
+  <script src="/admin/xlsx.js" defer></script>
+  <script src="/admin/export.js" defer></script>
   <script src="/admin/admin.js" defer></script>
 </head>
 <body>
@@ -31,6 +33,7 @@
   <aside class="sidebar"><div class="brand"><span aria-hidden="true">∞</span><div>무궁무진 블랙홀<small>운영자 검수</small></div></div><p class="sidebar-label">WORKSPACE</p><div class="nav-active">플레이 기록 검수</div><p class="sidebar-note">자동 판정이 아닌<br>근거에 기반한 검토</p><a href="/" class="quiet-link">게임 화면 열기</a></aside>
   <main class="workspace">
     <header class="page-header"><div><p class="eyebrow">RECORD REVIEW</p><h1>플레이 기록 검수</h1><p id="operator-line" class="muted"></p></div><div class="header-actions"><button id="refresh" type="button" class="primary">최신 기록 불러오기</button><button id="logout" type="button" class="secondary">로그아웃</button></div></header>
+    <section class="export-panel" aria-label="전체 기록 엑셀 다운로드"><div><strong>이벤트 전체 기록 · Excel</strong><p class="muted">TOP 100 · 전체 참가자와 검수 등급 · 참여 현황 · 게임·단계 원본. 현재 목록의 검색·필터와 관계없이 해당 이벤트 전체를 내려받습니다.</p></div><div class="header-actions"><button id="export-xlsx" class="primary" type="button">전체 기록 엑셀 다운로드</button><button id="export-cancel" class="secondary" type="button" hidden>취소</button></div><p id="export-status" class="message" role="status" aria-live="polite"></p><p id="export-setup" class="muted" hidden>최초 1회 설치가 필요합니다. <a href="/admin/admin-export.sql" download>설치 SQL 내려받기</a> → Supabase SQL Editor에 전체 붙여넣기 → Run → 다운로드 버튼을 다시 누르세요. 기존 기록은 변경하지 않습니다.</p></section>
     <p id="page-message" class="message" role="status"></p>
     <section class="metrics" aria-label="이벤트 현황"><article><span>등록된 사번</span><strong id="metric-people">—</strong></article><article><span>시작 / 완료 게임</span><strong id="metric-games">—</strong></article><article><span>제출된 게임</span><strong id="metric-submitted">—</strong></article><article><span>현재 목록의 정밀 입력 신호</span><strong id="metric-signals">—</strong></article></section>
     <div class="review-notice"><strong>고득점과 적은 시도만으로 조작을 판단하지 않습니다.</strong><p>같은 사번으로 제출한 여러 브라우저의 기록을 연결합니다. 공용 브라우저의 미제출 게임은 특정 사람의 플레이로 단정하지 않습니다. 검토 상태와 메모를 저장해도 점수·순위는 바뀌지 않습니다.</p><details class="risk-guide"><summary>조작가능성 등급 기준 · 검토 우선순위용</summary><p>등급은 통계적으로 검증된 조작 확률이나 부정행위 확정 판정이 아닙니다. 양호도 모든 조작이 없다는 보증은 아닙니다.</p><dl><dt>양호</dt><dd>운영자 정상 확인 또는 현재 확인 범위에서 강한 이상 신호 없음</dd><dt>보통</dt><dd>강한 이상 신호는 없으나 관측 자료가 제한적</dd><dt>의심</dt><dd>한 판의 여러 단계에서 매우 정밀한 입력 또는 여러 판·여러 속도에서 작은 오차 반복</dd><dt>위험</dt><dd>극단적 정밀 입력, 여러 제출 판의 강한 반복 신호 또는 점수·시간 모순</dd><dt>심각</dt><dd>운영자의 조작 확인 메모 또는 해당 사번의 여러 제출 판에서 극단적인 패턴·모순 반복</dd></dl><p>목록은 대표 기록 기준이며 상세 조회 후 불러온 해당 사번의 제출 이력도 반영합니다. 여러 속도 반복은 최소 3판·판마다 6단계 이상에서 시간과 속도 보정 위치 오차를 함께 비교합니다. 공용 브라우저의 미제출·다른 사번 게임은 개인의 등급을 올리는 근거로 사용하지 않습니다.</p></details></div>

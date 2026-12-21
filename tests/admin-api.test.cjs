@@ -23,6 +23,7 @@ test('admin API verifies Supabase identity and allowlist, uses HttpOnly cookies 
       return { ok: true, status: 200, json: async () => ({ records: [], saved: true }) };
     };
     assert.equal((await req('GET', 'snapshot')).code, 401); assert.equal(calls.length, 0);
+    assert.equal((await req('GET', 'export')).code, 401); assert.equal(calls.length, 0);
     assert.equal((await req('POST', 'login', { email: 'a@example.com', password: 'password' }, { origin: 'https://evil.example' })).code, 403);
     const logged = await req('POST', 'login', { email: 'a@example.com', password: 'password' });
     assert.equal(logged.code, 200); assert.match(logged.headers['Set-Cookie'], /HttpOnly; SameSite=Strict; Path=\/api\/admin; Max-Age=3600; Secure/);
@@ -30,10 +31,15 @@ test('admin API verifies Supabase identity and allowlist, uses HttpOnly cookies 
     const session = { cookie: `bh_admin=${token}` };
     assert.equal((await req('GET', 'snapshot', undefined, session)).code, 200);
     assert.equal(calls.at(-1).body.p_admin_id, id); assert.equal(calls.at(-1).body.p_slug, 'official');
+    assert.equal((await req('GET', 'export', undefined, session, { kind: 'games', after: 'cursor-without-time' })).code, 400);
+    assert.equal((await req('GET', 'export', undefined, session, { kind: 'meta' })).code, 200);
+    assert.equal(calls.at(-1).body.p_admin_id, id); assert.equal(calls.at(-1).body.p_slug, 'official');
+    assert.ok(calls.at(-1).url.endsWith('/bh_admin_export'));
     assert.equal((await req('POST', 'note', { employee: 'A123', status: 'normal', note: 'checked', version: 0, adminId: 'forged' }, session)).code, 400);
     assert.equal((await req('POST', 'note', { employee: 'A123', status: 'normal', note: 'checked', version: 0 }, session)).code, 200);
     assert.equal(calls.at(-1).body.p_admin_id, id);
     forbidden = true;
+    assert.equal((await req('GET', 'export', undefined, session)).code, 403);
     assert.equal((await req('GET', 'snapshot', undefined, session)).code, 403);
     assert.equal((await req('POST', 'login', { email: 'a@example.com', password: 'password' })).headers['Set-Cookie'], undefined);
     assert.equal((await req('POST', 'logout', {}, session)).headers['Set-Cookie'].includes('Max-Age=0'), true);
